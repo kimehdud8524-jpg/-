@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>벚꽃이 흩날리는 옥상에서 - 비주얼 노벨 미연시</title>
+  <style>
+    :root {
+      --pink-main: #ff6b9d;
+      --pink-soft: #ffe4ee;
+      --purple-deep: #1e1b4b;
+      --glass-bg: rgba(18, 16, 40, 0.85);
+      --border-pink: rgba(255, 133, 179, 0.5);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      background: #0f0c29;
+      color: #f8fafc;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* 메인 게임 컨테이너 (16:9 비율 유지) */
+    #game-container {
+      position: relative;
+      width: 100%;
+      max-width: 1024px;
+      aspect-ratio: 16 / 9;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 30px rgba(255, 107, 157, 0.25);
+      border: 2px solid var(--border-pink);
+      background: #1a1638;
+    }
+
+    /* 배경 레이어 (장소별 CSS 그라데이션 + 벚꽃 파티클 캔버스) */
+    #bg-layer {
+      position: absolute;
+      inset: 0;
+      transition: background 0.8s ease;
+      background: linear-gradient(180deg, #60a5fa 0%, #fbcfe8 65%, #fde68a 100%);
+    }
+
+    #bg-layer.classroom {
+      background: linear-gradient(180deg, #fde68a 0%, #fdba74 55%, #78350f 100%);
+    }
+    #bg-layer.rooftop {
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 50%, #f472b6 100%);
+    }
+    #bg-layer.library {
+      background: linear-gradient(180deg, #312e81 0%, #4c1d95 55%, #1e1b4b 100%);
+    }
+    #bg-layer.sunset {
+      background: linear-gradient(180deg, #4f46e5 0%, #ec4899 50%, #f59e0b 100%);
+    }
+
+    #petal-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* 상단 HUD (장소, 호감도 현황, BGM 토글) */
+    .top-hud {
+      position: absolute;
+      top: 16px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .location-badge {
+      background: var(--glass-bg);
+      border: 1px solid var(--border-pink);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #fbcfe8;
+      backdrop-filter: blur(8px);
+    }
+
+    .affection-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .aff-pill {
+      background: var(--glass-bg);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      backdrop-filter: blur(8px);
+    }
+
+    .bgm-btn {
+      background: var(--glass-bg);
+      border: 1px solid var(--border-pink);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    /* 캐릭터 스탠딩 일러스트 (SVG 벡터 아바타) */
+    #character-stage {
+      position: absolute;
+      bottom: 140px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 280px;
+      height: 340px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 5;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+
+    #character-stage.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(20px);
+    }
+
+    #character-stage.bounce {
+      animation: charBounce 0.45s ease;
+    }
+
+    @keyframes charBounce {
+      0%, 100% { transform: translateX(-50%) translateY(0); }
+      40% { transform: translateX(-50%) translateY(-14px); }
+    }
+
+    /* 선택지 오버레이 */
+    #choices-container {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 8, 28, 0.45);
+      backdrop-filter: blur(3px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      z-index: 15;
+      padding: 20px;
+    }
+
+    #choices-container.hidden {
+      display: none;
+    }
+
+    .choice-btn {
+      width: 100%;
+      max-width: 560px;
+      padding: 15px 24px;
+      background: linear-gradient(135deg, rgba(30, 27, 75, 0.94), rgba(67, 20, 68, 0.94));
+      border: 1.5px solid var(--pink-main);
+      border-radius: 14px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .choice-btn:hover {
+      transform: translateY(-2px) scale(1.015);
+      background: linear-gradient(135deg, #db2777, #9333ea);
+      box-shadow: 0 0 22px rgba(255, 107, 157, 0.65);
+    }
+
+    /* 하단 대화창 */
+    #dialogue-box {
+      position: absolute;
+      bottom: 18px;
+      left: 24px;
+      right: 24px;
+      height: 155px;
+      background: var(--glass-bg);
+      border: 1.5px solid var(--border-pink);
+      border-radius: 18px;
+      padding: 22px 28px;
+      z-index: 12;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+    }
+
+    #speaker-tag {
+      position: absolute;
+      top: -16px;
+      left: 24px;
+      background: linear-gradient(90deg, #ec4899, #8b5cf6);
+      color: #fff;
+      padding: 5px 18px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.45);
+    }
+
+    #speaker-tag.narrator {
+      background: #334155;
+      box-shadow: none;
+    }
+
+    #dialogue-text {
+      font-size: 1.08rem;
+      line-height: 1.65;
+      color: #f1f5f9;
+      margin-top: 6px;
+      white-space: pre-wrap;
+    }
+
+    .next-indicator {
+      position: absolute;
+      bottom: 14px;
+      right: 22px;
+      font-size: 0.85rem;
+      color: var(--pink-main);
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; transform: translateY(0); }
+      50% { opacity: 0.3; transform: translateY(3px); }
+    }
+
+    /* 호감도 상승 팝업 */
+    #aff-toast {
+      position: absolute;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(236, 72, 153, 0.95);
+      color: #fff;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s ease;
+    }
+
+    #aff-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 타이틀 및 엔딩 화면 오버레이 */
+    .full-screen-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 35%, rgba(49, 16, 66, 0.92), rgba(15, 12, 41, 0.97));
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 32px;
+      z-index: 30;
+      transition: opacity 0.4s ease;
+    }
+
+    .full-screen-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .game-title {
+      font-size: 2.5rem;
+      font-weight: 900;
+      background: linear-gradient(90deg, #fbcfe8, #ff6b9d, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+      letter-spacing: -0.02em;
+    }
+
+    .game-subtitle {
+      font-size: 1rem;
+      color: #cbd5e1;
+      max-width: 540px;
+      line-height: 1.6;
+      margin-bottom: 28px;
+    }
+
+    .heroine-cards {
+      display: flex;
+      gap: 14px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .h-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 133, 179, 0.35);
+      border-radius: 14px;
+      padding: 12px 16px;
+      width: 170px;
+    }
+
+    .h-card h3 {
+      font-size: 0.95rem;
+      color: #fbcfe8;
+      margin-bottom: 4px;
+    }
+
+    .h-card p {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .main-action-btn {
+      padding: 15px 42px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ec4899, #8b5cf6);
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(236, 72, 153, 0.5);
+      transition: transform 0.15s ease;
+    }
+
+    .main-action-btn:hover {
+      transform: scale(1.04);
+    }
+
+    @media (max-width: 768px) {
+      #game-container {
+        aspect-ratio: auto;
+        height: 100vh;
+        border-radius: 0;
+        border: none;
+      }
+      .game-title { font-size: 1.75rem; }
+      .heroine-cards { display: none; }
+      #dialogue-box { height: 170px; padding: 18px; left: 12px; right: 12px; }
+      #dialogue-text { font-size: 0.95rem; }
+      .affection-bar { gap: 4px; }
+      .aff-pill { padding: 4px 8px; font-size: 0.72rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <!-- 배경 & 벚꽃 캔버스 -->
+    <div id="bg-layer" class="classroom"></div>
+    <canvas id="petal-canvas"></canvas>
+
+    <!-- 상단 상태바 -->
+    <div class="top-hud">
+      <div class="location-badge" id="locationText">📍 2학년 B반 교실</div>
+      <div class="affection-bar">
+        <div class="aff-pill" style="color:#f9a8d4;">🌸 서연: <span id="aff-seoyeon">0</span></div>
+        <div class="aff-pill" style="color:#fcd34d;">⚡ 유나: <span id="aff-yuna">0</span></div>
+        <div class="aff-pill" style="color:#c4b5fd;">📚 하린: <span id="aff-harin">0</span></div>
+        <button class="bgm-btn" id="bgmToggle" onclick="toggleBgm()">🎵 BGM OFF</button>
+      </div>
+    </div>
+
+    <!-- 호감도 알림 토스트 -->
+    <div id="aff-toast">💖 서연의 호감도가 +20 올랐습니다!</div>
+
+    <!-- 캐릭터 스탠딩 영역 -->
+    <div id="character-stage" class="hidden"></div>
+
+    <!-- 선택지 영역 -->
+    <div id="choices-container" class="hidden"></div>
+
+    <!-- 하단 대화창 -->
+    <div id="dialogue-box" onclick="handleDialogueClick()">
+      <div id="speaker-tag" class="narrator">내레이션</div>
+      <div id="dialogue-text"></div>
+      <div class="next-indicator">▼ 클릭하여 계속</div>
+    </div>
+
+    <!-- 시작 타이틀 화면 -->
+    <div id="title-screen" class="full-screen-overlay">
+      <div class="game-title">🌸 벚꽃이 흩날리는 옥상에서</div>
+      <div class="game-subtitle">
+        새 학기가 시작된 4월의 어느 오후, 당신의 선택에 따라 세 명의 소녀와 맞이하는 결말이 달라집니다.
+      </div>
+      <div class="heroine-cards">
+        <div class="h-card">
+          <h3>🌸 한서연 (선배)</h3>
+          <p>다정하고 완벽해 보이지만 의외로 허당기가 있는 학생회장</p>
+        </div>
+        <div class="h-card">
+          <h3>⚡ 강유나 (소꿉친구)</h3>
+          <p>맨날 투덜거리면서도 아침마다 챙겨주는 츤데레 단짝</p>
+        </div>
+        <div class="h-card">
+          <h3>📚 윤하린 (문학소녀)</h3>
+          <p>도서관 창가 자리에서 조용히 소설을 쓰는 신비로운 후배</p>
+        </div>
+      </div>
+      <button class="main-action-btn" onclick="startGame()">이야기 시작하기</button>
+    </div>
+
+    <!-- 엔딩 화면 -->
+    <div id="ending-screen" class="full-screen-overlay hidden">
+      <div style="font-size:0.9rem; color:#f9a8d4; font-weight:800; margin-bottom:6px;" id="endingBadge">ENDING</div>
+      <div class="game-title" id="endingTitle">해피 엔딩</div>
+      <div class="game-subtitle" id="endingDesc"></div>
+      <button class="main-action-btn" onclick="resetToTitle()">처음부터 다시 플레이</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Web Audio API 감성 피아노 오르골 BGM & 클릭 효과음
+    // =========================================================================
+    let audioCtx = null;
+    let bgmPlaying = false;
+    let bgmTimer = null;
+
+    const MELODY_NOTES = [
+      523.25, 659.25, 783.99, 987.77, // Cmaj7
+      880.00, 783.99, 659.25, 587.33, // Am7
+      698.46, 880.00, 1046.50, 987.77,// Fmaj7
+      783.99, 659.25, 587.33, 493.88  // G6
+    ];
+    let noteIndex = 0;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playPianoTone(freq, duration = 0.6, vol = 0.08) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.05);
+    }
+
+    function toggleBgm() {
+      initAudio();
+      bgmPlaying = !bgmPlaying;
+      const btn = document.getElementById('bgmToggle');
+      if (bgmPlaying) {
+        btn.textContent = '🎵 BGM ON';
+        bgmTimer = setInterval(() => {
+          playPianoTone(MELODY_NOTES[noteIndex % MELODY_NOTES.length], 0.85, 0.065);
+          noteIndex++;
+        }, 520);
+      } else {
+        btn.textContent = '🎵 BGM OFF';
+        clearInterval(bgmTimer);
+      }
+    }
+
+    // =========================================================================
+    // 2. 벚꽃 잎 흩날리는 배경 파티클 효과
+    // =========================================================================
+    const petalCanvas = document.getElementById('petal-canvas');
+    const pCtx = petalCanvas.getContext('2d');
+    const petals = [];
+
+    function resizePetalCanvas() {
+      petalCanvas.width = petalCanvas.offsetWidth;
+      petalCanvas.height = petalCanvas.offsetHeight;
+    }
+    window.addEventListener('resize', resizePetalCanvas);
+    resizePetalCanvas();
+
+    for (let i = 0; i < 28; i++) {
+      petals.push({
+        x: Math.random() * 1024,
+        y: Math.random() * 576,
+        size: 5 + Math.random() * 6,
+        speedX: -0.6 - Math.random() * 0.8,
+        speedY: 0.8 + Math.random() * 1.1,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.04
+      });
+    }
+
+    function renderPetals() {
+      pCtx.clearRect(0, 0, petalCanvas.width, petalCanvas.height);
+      for (const p of petals) {
+        p.x += p.speedX + Math.sin(p.angle) * 0.4;
+        p.y += p.speedY;
+        p.angle += p.spin;
+
+        if (p.y > petalCanvas.height + 10) {
+          p.y = -10;
+          p.x = Math.random() * petalCanvas.width;
+        }
+        if (p.x < -10) p.x = petalCanvas.width + 10;
+
+        pCtx.save();
+        pCtx.translate(p.x, p.y);
+        pCtx.rotate(p.angle);
+        pCtx.fillStyle = 'rgba(255, 205, 225, 0.82)';
+        pCtx.beginPath();
+        pCtx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.restore();
+      }
+      requestAnimationFrame(renderPetals);
+    }
+    requestAnimationFrame(renderPetals);
+
+    // =========================================================================
+    // 3. 캐릭터 SVG 일러스트 생성기 (표정 변화 지원)
+    // =========================================================================
+    function getCharacterSVG(charId, mood = 'normal') {
+      if (!charId) return '';
+
+      const configs = {
+        seoyeon: {
+          hair: '#1e293b',
+          hairHighlight: '#475569',
+          eye: '#38bdf8',
+          ribbon: '#ec4899',
+          hairStyle: 'long'
+        },
+        yuna: {
+          hair: '#f59e0b',
+          hairHighlight: '#fde047',
+          eye: '#10b981',
+          ribbon: '#ef4444',
+          hairStyle: 'twin'
+        },
+        harin: {
+          hair: '#6d28d9',
+          hairHighlight: '#a78bfa',
+          eye: '#c084fc',
+          ribbon: '#60a5fa',
+          hairStyle: 'bob'
+        }
+      };
+
+      const c = configs[charId];
+      const blushOpacity = mood === 'blush' || mood === 'happy' ? '0.65' : '0.25';
+      const mouthPath =
+        mood === 'happy' || mood === 'blush'
+          ? 'M 130 165 Q 140 176 150 165'
+          : mood === 'shy'
+          ? 'M 134 168 Q 140 165 146 168'
+          : 'M 132 167 Q 140 171 148 167';
+
+      return `
+        <svg viewBox="0 0 280 340" width="280" height="340" xmlns="http://www.w3.org/2000/svg">
+          <!-- 뒷머리 -->
+          ${
+            c.hairStyle === 'long'
+              ? `<path d="M 75 110 Q 60 240 72 320 L 208 320 Q 220 240 205 110 Z" fill="${c.hair}"/>`
+              : c.hairStyle === 'twin'
+              ? `<path d="M 78 100 L 42 250 L 74 255 L 92 130 Z" fill="${c.hair}"/>
+                 <path d="M 202 100 L 238 250 L 206 255 L 188 130 Z" fill="${c.hair}"/>`
+              : `<path d="M 76 110 Q 72 200 88 225 L 192 225 Q 208 200 204 110 Z" fill="${c.hair}"/>`
+          }
+
+          <!-- 교복 상의 -->
+          <path d="M 82 225 Q 140 210 198 225 L 218 340 L 62 340 Z" fill="#1e293b"/>
+          <path d="M 112 222 L 140 275 L 168 222 Z" fill="#ffffff"/>
+          <!-- 교복 리본 -->
+          <path d="M 140 242 L 122 232 L 124 254 Z" fill="${c.ribbon}"/>
+          <path d="M 140 242 L 158 232 L 156 254 Z" fill="${c.ribbon}"/>
+          <circle cx="140" cy="242" r="5" fill="#fff"/>
+
+          <!-- 목 & 얼굴 -->
+          <rect x="128" y="185" width="24" height="42" rx="8" fill="#fde6d8"/>
+          <path d="M 88 115 C 88 65, 192 65, 192 115 C 192 168, 168 194, 140 194 C 112 194, 88 168, 88 115 Z" fill="#ffedd5"/>
+
+          <!-- 눈 -->
+          <ellipse cx="116" cy="136" rx="10" ry="12" fill="#1e1b4b"/>
+          <ellipse cx="164" cy="136" rx="10" ry="12" fill="#1e1b4b"/>
+          <circle cx="116" cy="138" r="7" fill="${c.eye}"/>
+          <circle cx="164" cy="138" r="7" fill="${c.eye}"/>
+          <circle cx="113" cy="132" r="3.2" fill="#ffffff"/>
+          <circle cx="161" cy="132" r="3.2" fill="#ffffff"/>
+
+          <!-- 볼터치 -->
+          <ellipse cx="105" cy="153" rx="10" ry="5" fill="#fb7185" opacity="${blushOpacity}"/>
+          <ellipse cx="175" cy="153" rx="10" ry="5" fill="#fb7185" opacity="${blushOpacity}"/>
+
+          <!-- 입 -->
+          <path d="${mouthPath}" stroke="#be123c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+
+          <!-- 앞머리 -->
+          <path d="M 84 122 C 84 58, 196 58, 196 122 C 182 95, 165 118, 145 96 C 130 116, 110 95, 84 122 Z" fill="${c.hair}"/>
+          <path d="M 105 78 Q 140 68 175 78" stroke="${c.hairHighlight}" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    // =========================================================================
+    // 4. 시나리오 스크립트 데이터 (분기 & 호감도 시스템)
+    // =========================================================================
+    const SCENES = {
+      start: {
+        bg: 'classroom',
+        location: '📍 2학년 B반 교실',
+        steps: [
+          { speaker: '내레이션', text: '창밖으로 연분홍빛 벚꽃 잎이 흩날리는 4월의 방과 후.' },
+          { speaker: '내레이션', text: '청소 당번을 마치고 가방을 챙기려던 찰나, 복도 쪽에서 익숙한 발소리가 들려온다.' },
+          {
+            speaker: '강유나',
+            char: 'yuna',
+            mood: 'normal',
+            text: '야! 너 아직도 안 가고 뭐 해? 내가 오늘 같이 떡볶이 먹으러 가자고 아침부터 말했잖아!'
+          },
+          {
+            speaker: '한서연',
+            char: 'seoyeon',
+            mood: 'happy',
+            text: '어머, 유나도 있었구나. 미안해, 잠깐 학생회 서류 전달 좀 부탁하려고 들렀어.'
+          },
+          {
+            speaker: '윤하린',
+            char: 'harin',
+            mood: 'shy',
+            text: '저, 저기… 선배님. 빌려주신 시집 돌려드리려고 왔는데… 방해됐나요…?'
+          },
+          {
+            speaker: '내레이션',
+            char: null,
+            text: '세 사람이 동시에 나를 바라본다. 오늘 방과 후, 누구와 시간을 보낼까?',
+            choices: [
+              { text: '🌸 서연 선배의 학생회 서류 정리를 도와준다', target: 'seoyeon_1', aff: { seoyeon: 20 } },
+              { text: '⚡ 유나와 약속대로 분식집에 떡볶이를 먹으러 간다', target: 'yuna_1', aff: { yuna: 20 } },
+              { text: '📚 하린과 함께 도서관으로 시집을 반납하러 간다', target: 'harin_1', aff: { harin: 20 } }
+            ]
+          }
+        ]
+      },
+
+      // --- 서연 루트 ---
+      seoyeon_1: {
+        bg: 'rooftop',
+        location: '📍 학교 옥상 정원',
+        steps: [
+          { speaker: '한서연', char: 'seoyeon', mood: 'happy', text: '고마워! 덕분에 서류 정리가 금방 끝났네. 답례로 내가 아끼는 비밀 장소에 데려와 줬어.' },
+          { speaker: '내레이션', char: 'seoyeon', mood: 'normal', text: '서연 선배가 열어준 옥상 문 너머로 붉은 노을과 벚꽃 나무가 한눈에 펼쳐진다.' },
+          { speaker: '한서연', char: 'seoyeon', mood: 'shy', text: '사실 학생회장 일 때문에 늘 완벽해야 한다는 부담이 컸거든… 근데 너랑 있으면 마음이 편해져.' },
+          {
+            speaker: '한서연',
+            char: 'seoyeon',
+            mood: 'blush',
+            text: '저기… 다음 주말에도 이렇게 둘이서만 산책할 수 있을까?',
+            choices: [
+              { text: '💖 "당연하죠! 선배가 쉬고 싶을 때 언제든 불러주세요."', target: 'finale_check', aff: { seoyeon: 30 } },
+              { text: '🙂 "네, 학생회 일 도울 게 있으면 언제든 말씀하세요."', target: 'finale_check', aff: { seoyeon: 10 } }
+            ]
+          }
+        ]
+      },
+
+      // --- 유나 루트 ---
+      yuna_1: {
+        bg: 'sunset',
+        location: '📍 학교 앞 벚꽃길',
+        steps: [
+          { speaker: '강유나', char: 'yuna', mood: 'happy', text: '역시 너밖에 없다니까! 매운 떡볶이 먹고 나니까 속이 다 뻥 뚫리네.' },
+          { speaker: '내레이션', char: 'yuna', mood: 'normal', text: '노을이 물든 벚꽃길을 나란히 걷던 유나가 갑자기 발걸음을 멈추고 내 소매를 살짝 잡는다.' },
+          { speaker: '강유나', char: 'yuna', mood: 'blush', text: '야, 너… 요즘 다른 여자애들이랑 너무 친하게 지내는 거 아니냐? 그냥… 신경 쓰여서.' },
+          {
+            speaker: '강유나',
+            char: 'yuna',
+            mood: 'blush',
+            text: '바보야, 내 말 무슨 뜻인지 진짜 몰라서 묻는 거야?!',
+            choices: [
+              { text: '💖 "알아, 나도 너랑 같이 있을 때가 제일 좋아."', target: 'finale_check', aff: { yuna: 30 } },
+              { text: '😆 "설마 질투하는 거냐? 소꿉친구끼리 왜 그래~"', target: 'finale_check', aff: { yuna: 10 } }
+            ]
+          }
+        ]
+      },
+
+      // --- 하린 루트 ---
+      harin_1: {
+        bg: 'library',
+        location: '📍 고요한 도서관 창가',
+        steps: [
+          { speaker: '윤하린', char: 'harin', mood: 'happy', text: '선배님이 추천해 주신 구절, 정말 마음이 따뜻해졌어요. 제 노트에 필사까지 했는걸요.' },
+          { speaker: '내레이션', char: 'harin', mood: 'normal', text: '하린이 수줍게 건넨 노트 한켠에는 벚꽃 잎 책갈피와 함께 작은 글씨가 적혀 있었다.' },
+          { speaker: '윤하린', char: 'harin', mood: 'blush', text: '사실 지금 쓰고 있는 연애 소설의 주인공 모델이… 선배님이에요. 닮았다고 생각해도 될까요?' },
+          {
+            speaker: '윤하린',
+            char: 'harin',
+            mood: 'blush',
+            text: '이 이야기의 마지막 페이지는… 선배님과 함께 쓰고 싶어요.',
+            choices: [
+              { text: '💖 "기꺼이 주인공이 되어줄게. 다음 챕터도 같이 만들자."', target: 'finale_check', aff: { harin: 30 } },
+              { text: '📖 "멋진 소설이 될 거야. 완성되면 제일 먼저 보여줘!"', target: 'finale_check', aff: { harin: 10 } }
+            ]
+          }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 5. 게임 엔진 상태 및 타자기 연출 로직
+    // =========================================================================
+    const state = {
+      sceneId: 'start',
+      stepIdx: 0,
+      affection: { seoyeon: 0, yuna: 0, harin: 0 },
+      isTyping: false,
+      fullText: '',
+      typeTimer: null
+    };
+
+    function updateAffectionUI() {
+      document.getElementById('aff-seoyeon').textContent = state.affection.seoyeon;
+      document.getElementById('aff-yuna').textContent = state.affection.yuna;
+      document.getElementById('aff-harin').textContent = state.affection.harin;
+    }
+
+    function showAffToast(msg) {
+      const toast = document.getElementById('aff-toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function typeText(text) {
+      clearInterval(state.typeTimer);
+      const textEl = document.getElementById('dialogue-text');
+      textEl.textContent = '';
+      state.fullText = text;
+      state.isTyping = true;
+
+      let i = 0;
+      state.typeTimer = setInterval(() => {
+        textEl.textContent += text.charAt(i);
+        i++;
+        if (i >= text.length) {
+          clearInterval(state.typeTimer);
+          state.isTyping = false;
+        }
+      }, 28);
+    }
+
+    function renderStep() {
+      const scene = SCENES[state.sceneId];
+      const step = scene.steps[state.stepIdx];
+
+      // 배경 및 장소 업데이트
+      const bgEl = document.getElementById('bg-layer');
+      bgEl.className = scene.bg;
+      document.getElementById('locationText').textContent = scene.location;
+
+      // 화자 이름표 업데이트
+      const speakerEl = document.getElementById('speaker-tag');
+      speakerEl.textContent = step.speaker;
+      speakerEl.className = step.speaker === '내레이션' ? 'narrator' : '';
+
+      // 캐릭터 일러스트 업데이트
+      const stageEl = document.getElementById('character-stage');
+      if (step.char) {
+        stageEl.innerHTML = getCharacterSVG(step.char, step.mood || 'normal');
+        stageEl.classList.remove('hidden');
+        stageEl.classList.remove('bounce');
+        void stageEl.offsetWidth;
+        stageEl.classList.add('bounce');
+      } else {
+        stageEl.classList.add('hidden');
+      }
+
+      // 텍스트 출력
+      typeText(step.text);
+
+      // 선택지 표시 여부
+      const choicesEl = document.getElementById('choices-container');
+      choicesEl.innerHTML = '';
+      if (step.choices) {
+        choicesEl.classList.remove('hidden');
+        step.choices.forEach(choice => {
+          const btn = document.createElement('button');
+          btn.className = 'choice-btn';
+          btn.textContent = choice.text;
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            selectChoice(choice);
+          };
+          choicesEl.appendChild(btn);
+        });
+      } else {
+        choicesEl.classList.add('hidden');
+      }
+    }
+
+    function selectChoice(choice) {
+      initAudio();
+      playPianoTone(880, 0.25, 0.1);
+
+      if (choice.aff) {
+        const names = { seoyeon: '한서연', yuna: '강유나', harin: '윤하린' };
+        for (const [key, val] of Object.entries(choice.aff)) {
+          state.affection[key] += val;
+          showAffToast(`💖 ${names[key]}의 호감도가 +${val} 상승했습니다!`);
+        }
+        updateAffectionUI();
+      }
+
+      if (choice.target === 'finale_check') {
+        triggerEnding();
+      } else {
+        state.sceneId = choice.target;
+        state.stepIdx = 0;
+        renderStep();
+      }
+    }
+
+    function handleDialogueClick() {
+      const scene = SCENES[state.sceneId];
+      const step = scene.steps[state.stepIdx];
+
+      // 타이핑 중이면 즉시 전체 문장 완성
+      if (state.isTyping) {
+        clearInterval(state.typeTimer);
+        document.getElementById('dialogue-text').textContent = state.fullText;
+        state.isTyping = false;
+        return;
+      }
+
+      // 선택지가 떠 있는 상태에서는 대화창 클릭으로 넘어가지 않음
+      if (step.choices) return;
+
+      initAudio();
+      playPianoTone(659.25, 0.15, 0.06);
+
+      if (state.stepIdx + 1 < scene.steps.length) {
+        state.stepIdx++;
+        renderStep();
+      } else {
+        triggerEnding();
+      }
+    }
+
+    function triggerEnding() {
+      const { seoyeon, yuna, harin } = state.affection;
+      const endingScreen = document.getElementById('ending-screen');
+      const badge = document.getElementById('endingBadge');
+      const title = document.getElementById('endingTitle');
+      const desc = document.getElementById('endingDesc');
+
+      if (seoyeon >= 45) {
+        badge.textContent = 'TRUE ENDING 01 • 한서연 루트';
+        title.textContent = '🌸 벚꽃 아래의 약속';
+        desc.textContent = '학생회장의 무거운 짐을 내려놓은 서연 선배와 주말마다 옥상 정원에서 도시락을 나누는 연인이 되었습니다.';
+      } else if (yuna >= 45) {
+        badge.textContent = 'TRUE ENDING 02 • 강유나 루트';
+        title.textContent = '⚡ 소꿉친구에서 연인으로';
+        desc.textContent = '오랜 친구라는 선을 넘어 서로의 진심을 확인한 두 사람. 등굣길마다 손을 잡고 걷는 가장 설레는 봄이 시작되었습니다.';
+      } else if (harin >= 45) {
+        badge.textContent = 'TRUE ENDING 03 • 윤하린 루트';
+        title.textContent = '📚 우리 둘만의 첫 페이지';
+        desc.textContent = '하린이 완성한 첫 소설의 헌정사에는 당신의 이름이 적혀 있었습니다. 도서관 창가에서 두 사람의 새로운 이야기가 이어집니다.';
+      } else {
+        badge.textContent = 'NORMAL ENDING • 우정의 봄날';
+        title.textContent = '🍃 설렘이 머무는 학원 생활';
+        desc.textContent = '세 명의 소녀 모두와 소중한 추억을 쌓으며 활기찬 새 학기를 맞이했습니다. 다음에는 한 사람에게 마음을 더 표현해 볼까요?';
+      }
+
+      endingScreen.classList.remove('hidden');
+    }
+
+    function startGame() {
+      initAudio();
+      if (!bgmPlaying) toggleBgm();
+      state.sceneId = 'start';
+      state.stepIdx = 0;
+      state.affection = { seoyeon: 0, yuna: 0, harin: 0 };
+      updateAffectionUI();
+      document.getElementById('title-screen').classList.add('hidden');
+      document.getElementById('ending-screen').classList.add('hidden');
+      renderStep();
+    }
+
+    function resetToTitle() {
+      document.getElementById('ending-screen').classList.add('hidden');
+      document.getElementById('title-screen').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
